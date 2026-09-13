@@ -22,10 +22,11 @@ import type {
 } from 'lightweight-charts';
 import { marketStore } from '../stores/marketStore';
 import type { UnifiedTrade } from '../stores/marketStore';
+import { BACKEND_URL } from '../utils/backendUrl';
 
 // ── Config ──────────────────────────────────────────────────────────────────
 const TICK_INTERVAL_S = 1;
-const REST_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE = BACKEND_URL;
 
 export type ChartTimeframe = 'RT' | '5m' | '15m' | '1h' | '4h';
 export const TIMEFRAMES: ChartTimeframe[] = ['RT', '5m', '15m', '1h', '4h'];

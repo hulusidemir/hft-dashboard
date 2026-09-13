@@ -310,7 +310,7 @@ export abstract class BaseExchangeService extends EventEmitter implements IExcha
 
         this.ws.on('error', (err: Error) => {
           this.log.error('WebSocket hatası', err);
-          this.emit('error', err);
+          this.emitErrorIfHandled(err);
 
           // İlk bağlantı denemesinde hata → Promise'ı reject et
           if (!this._isConnected) {
@@ -432,6 +432,12 @@ export abstract class BaseExchangeService extends EventEmitter implements IExcha
     }
   }
 
+  private emitErrorIfHandled(err: Error): void {
+    if (this.listenerCount('error') > 0) {
+      this.emit('error', err);
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // Yeniden Bağlanma — Exponential Backoff
   // ─────────────────────────────────────────────────────────────────────────
@@ -457,8 +463,8 @@ export abstract class BaseExchangeService extends EventEmitter implements IExcha
         attempts: this.reconnectAttempts,
         maxAttempts: MAX_RECONNECT_ATTEMPTS,
       });
-      this.emit('error', new Error(
-        `[${this.exchange}] ${MAX_RECONNECT_ATTEMPTS} yeniden bağlanma denemesi başarısız oldu`
+      this.emitErrorIfHandled(new Error(
+        `[${this.exchange}] ${MAX_RECONNECT_ATTEMPTS} yeniden bağlanma denemesi başarısız oldu`,
       ));
       return;
     }

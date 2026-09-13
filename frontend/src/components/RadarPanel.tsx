@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useMarketStore, changeSymbol, setActiveView } from '../stores/marketStore';
 import type { WarLogEntry } from '../stores/marketStore';
 import { t, useLang } from '../utils/i18n';
+import { BACKEND_URL } from '../utils/backendUrl';
 
 // ── Types — Backend RadarService mirror ──────────────────────────────────────
 interface RadarTicker {
@@ -31,7 +32,7 @@ interface HotTargets {
 }
 
 // ── Config ───────────────────────────────────────────────────────────────────
-const REST_BASE     = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE     = BACKEND_URL;
 const POLL_INTERVAL = 10_000;
 
 // ── Formatters ───────────────────────────────────────────────────────────────

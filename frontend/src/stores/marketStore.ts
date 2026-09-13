@@ -7,6 +7,7 @@
 import { createStore } from 'zustand/vanilla';
 import { decode } from '@msgpack/msgpack';
 import { audioManager } from '../utils/audioManager';
+import { BACKEND_URL, WS_URL } from '../utils/backendUrl';
 
 // ── Shared Types (backend IUnifiedOrderBook mirror) ─────────────────────────
 
@@ -120,9 +121,7 @@ export interface MarketState {
 }
 
 // ── Config ──────────────────────────────────────────────────────────────────
-const _backendUrl      = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
-const WS_URL           = _backendUrl.replace(/^http/, 'ws');
-const REST_BASE        = _backendUrl;
+const REST_BASE        = BACKEND_URL;
 const MAX_TRADES       = 50_000;    // Tape'de trade'leri uzun süre tut — sayfa yenilenene kadar kaybolmasın
 const MAX_LIQUIDATIONS = 50;
 const RECONNECT_BASE   = 500;
@@ -328,7 +327,7 @@ function handleInit(data: unknown): void {
   console.log(`[marketStore] Init: symbol=${payload.symbol}, ${payload.symbols.length} symbols available`);
   // SQLite'tan son tasfiye kayıtlarını çek — feed'i başlangıçta doldur
   fetchRecentLiquidations(payload.symbol);
-  startLiqPoll(payload.symbol);
+  startLiqPoll();
 }
 
 function handleSymbolSwitching(data: unknown): void {
@@ -348,7 +347,7 @@ function handleSymbolChanged(data: unknown): void {
   console.log(`[marketStore] Sembol değişikliği tamamlandı: ${payload.symbol} — veri bekleniyor...`);
   // Yeni sembol için son tasfiye kayıtlarını çek + periyodik poll başlat
   fetchRecentLiquidations(payload.symbol);
-  startLiqPoll(payload.symbol);
+  startLiqPoll();
 }
 
 function handleSymbolError(data: unknown): void {
@@ -558,7 +557,7 @@ async function fetchRecentLiquidations(symbol: string): Promise<void> {
 }
 
 /** Periyodik tasfiye REST poll başlat/yenile (sembol değiştiğinde çağrılır) */
-function startLiqPoll(symbol: string): void {
+function startLiqPoll(): void {
   stopLiqPoll();
   // İlk fetch zaten handleInit/handleSymbolChanged'den yapılıyor
   liqPollTimer = setInterval(() => {

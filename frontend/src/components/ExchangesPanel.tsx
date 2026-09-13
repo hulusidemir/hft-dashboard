@@ -7,9 +7,7 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 import {
   createChart,
   CandlestickSeries,
-  LineSeries,
   ColorType,
-  LineStyle,
 } from 'lightweight-charts';
 import type {
   IChartApi,
@@ -21,12 +19,13 @@ import type {
 import { marketStore, useMarketStore, getTrades } from '../stores/marketStore';
 import type { UnifiedTrade } from '../stores/marketStore';
 import { t, useLang } from '../utils/i18n';
+import { BACKEND_URL } from '../utils/backendUrl';
 
 // ── Config ──────────────────────────────────────────────────────────────────
 const CANDLE_INTERVAL_S = 1;
 const TZ_OFFSET = 3 * 3600; // UTC+3
 
-const REST_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE = BACKEND_URL;
 
 // ── Timeframe config ────────────────────────────────────────────────────────
 type ExchangeTimeframe = 'RT' | '5m' | '15m' | '1h' | '4h';
@@ -204,35 +203,6 @@ function ExchangeChart({ exchange, funding, now, tapeMinUSD, timeframe }: Exchan
         });
       } catch { /* stale */ }
     }
-
-    if (priceLineRef.current) {
-      priceLineRef.current.applyOptions({ price });
-    }
-  }, []);
-
-  // ── RT Line update ──
-  const updateLine = useCallback((trade: UnifiedTrade) => {
-    const series = lineSeriesRef.current;
-    if (!series) return;
-
-    const tradeTimeSec = Math.floor(trade.timestamp / 1000) + TZ_OFFSET;
-    const tickTime = tradeTimeSec - (tradeTimeSec % 1);
-    const price = trade.price;
-
-    if (tickTime < lastTickTime.current) return;
-    lastTickTime.current = tickTime;
-
-    if (!precisionSet.current && price > 0) {
-      precisionSet.current = true;
-      const pp = pricePrecision(price);
-      series.applyOptions({
-        priceFormat: { type: 'price', precision: pp.precision, minMove: pp.minMove },
-      });
-    }
-
-    try {
-      series.update({ time: tickTime as UTCTimestamp, value: price });
-    } catch { /* */ }
 
     if (priceLineRef.current) {
       priceLineRef.current.applyOptions({ price });

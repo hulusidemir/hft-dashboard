@@ -61,18 +61,17 @@ interface BinanceDepthDelta {
   a: [string, string][];  // Asks — [price, qty] string çiftleri
 }
 
-/** Binance aggTrade mesajı */
-interface BinanceAggTrade {
-  e: 'aggTrade';
+/** Binance Futures trade mesajı (individual trade — @aggTrade FAPI'de durdu) */
+interface BinanceTrade {
+  e: 'trade';
   E: number;         // Event time
   s: string;         // Symbol
-  a: number;         // Aggregate trade ID
+  t: number;         // Trade ID
   p: string;         // Price
   q: string;         // Quantity
-  f: number;         // First trade ID
-  l: number;         // Last trade ID
   T: number;         // Trade time
   m: boolean;        // Is buyer the market maker? true → SELL, false → BUY
+  X?: string;        // Execution type (MARKET / LIQUIDATION / ...)
 }
 
 /** Binance forceOrder (liquidation) mesajı */
@@ -163,7 +162,7 @@ export class BinanceService extends BaseExchangeService {
     const bSymbol = getExchangeSymbol(symbol, Exchange.BINANCE); // "btcusdt"
     const streams = [
       `${bSymbol}@depth@100ms`,
-      `${bSymbol}@aggTrade`,
+      `${bSymbol}@trade`,
       // Liquidation: LiquidationListener global !forceOrder@arr kullanıyor.
       // Per-symbol @forceOrder stream’i güvenilmez/gecikmeli — burada kullanmıyoruz.
     ];
@@ -225,8 +224,8 @@ export class BinanceService extends BaseExchangeService {
           this.handleDepthUpdate(msg as unknown as BinanceDepthDelta);
           break;
 
-        case 'aggTrade':
-          this.handleAggTrade(msg as unknown as BinanceAggTrade);
+        case 'trade':
+          this.handleTrade(msg as unknown as BinanceTrade);
           break;
 
         case 'forceOrder':
@@ -485,14 +484,14 @@ export class BinanceService extends BaseExchangeService {
   // Trade İşleme
   // ─────────────────────────────────────────────────────────────────────────
 
-  private handleAggTrade(msg: BinanceAggTrade): void {
+  private handleTrade(msg: BinanceTrade): void {
     try {
       const trades = this.parseTrades(msg);
       if (trades.length > 0) {
         this.emit('trade', trades);
       }
     } catch (err) {
-      this.log.error('aggTrade işleme hatası', err instanceof Error ? err : new Error(String(err)));
+      this.log.error('trade işleme hatası', err instanceof Error ? err : new Error(String(err)));
     }
   }
 
@@ -581,12 +580,12 @@ export class BinanceService extends BaseExchangeService {
   }
 
   protected parseTrades(raw: unknown): ExchangeRawTrade[] {
-    const data = raw as BinanceAggTrade;
+    const data = raw as BinanceTrade;
     const price = parseFloat(data.p);
     const quantity = parseFloat(data.q);
     return [{
       exchange: Exchange.BINANCE,
-      id: `BINANCE_${data.a}`,
+      id: `BINANCE_${data.t}`,
       symbol: this.currentSymbol,
       price,
       quantity,

@@ -91,6 +91,7 @@ const dict: TranslationDict = {
   overviewSubtitle:    { tr: '{symbol} — Genel Piyasa Yön Analizi', en: '{symbol} — Market Direction Analysis' },
   refresh:             { tr: '↻ YENİLE',       en: '↻ REFRESH' },
   loadingOverview:     { tr: '⟳ 4 zaman diliminde 72+ API çağrısı yapılıyor... (10-30sn)', en: '⟳ Fetching 72+ APIs across 4 timeframes... (10-30s)' },
+  symbolPrice:         { tr: '{symbol} FİYAT', en: '{symbol} PRICE' },
   btcPrice:            { tr: 'BTC FİYAT',      en: 'BTC PRICE' },
   btcDominance:        { tr: 'BTC.D (Dominans)', en: 'BTC.D (Dominance)' },
   fetchDuration:       { tr: 'Çekim Süresi',    en: 'Fetch Duration' },

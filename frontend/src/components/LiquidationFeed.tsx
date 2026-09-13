@@ -3,6 +3,7 @@
 // Margin call yiyen pozisyonlar — "Başkalarının kanı, senin fırsatındır."
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { JSX } from 'react';
 import { useMarketStore } from '../stores/marketStore';
 import type { UnifiedLiquidation } from '../stores/marketStore';
 

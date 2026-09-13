@@ -21,8 +21,9 @@ import type {
 } from 'lightweight-charts';
 import { marketStore } from '../stores/marketStore';
 import type { ChartTimeframe } from './ChartPanel';
+import { BACKEND_URL } from '../utils/backendUrl';
 
-const REST_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE = BACKEND_URL;
 const TZ_OFFSET = 3 * 3600; // UTC+3 (Turkey)
 
 // ── Props ───────────────────────────────────────────────────────────────────

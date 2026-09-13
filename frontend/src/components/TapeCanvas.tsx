@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useRef, useEffect } from 'react';
+import type { JSX } from 'react';
 import { getTrades } from '../stores/marketStore';
 import type { UnifiedTrade } from '../stores/marketStore';
 

@@ -8,11 +8,12 @@
 //   • Görsel skor bar'lar ve renk kodlu kartlar
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { setActiveView, useMarketStore } from '../stores/marketStore';
 import { t, useLang, getLocale } from '../utils/i18n';
+import { BACKEND_URL } from '../utils/backendUrl';
 
-const REST_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE = BACKEND_URL;
 
 // ── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -63,6 +64,7 @@ interface MarketOverview {
   symbol: string;
   timestamp: number;
   fetchDurationMs: number;
+  symbolPrice?: number;
   btcPrice: number;
   btcDominance: number | null;
   timeframes: TimeframeBias[];
@@ -109,23 +111,28 @@ export default function OverviewPanel() {
   const [data, setData] = useState<MarketOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (clearData = false) => {
+    const requestId = ++requestIdRef.current;
+    if (clearData) setData(null);
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`${REST_BASE}/api/overview?symbol=${encodeURIComponent(currentSymbol)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json() as MarketOverview;
-      setData(json);
+      if (requestId === requestIdRef.current) setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (requestId === requestIdRef.current) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [currentSymbol]);
 
-  useEffect(() => { void fetchData(); }, [fetchData]);
+  useEffect(() => { void fetchData(true); }, [fetchData]);
 
   return (
     <div style={{
@@ -157,7 +164,7 @@ export default function OverviewPanel() {
           </span>
         </div>
         <button
-          onClick={fetchData}
+          onClick={() => void fetchData(false)}
           disabled={loading}
           style={{
             background: '#111',
@@ -193,9 +200,13 @@ export default function OverviewPanel() {
           {/* ═══════════ GENEL KONSENSÜS KARTI ════════════════════════════ */}
           <OverallConsensusCard data={data} />
 
-          {/* ═══════════ BTC FİYAT + GLOBAL BİLGİ ════════════════════════ */}
+          {/* ═══════════ FİYAT + GLOBAL BİLGİ ════════════════════════════ */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 20 }}>
-            <InfoCard label={t('btcPrice')} value={`$${data.btcPrice.toLocaleString('en-US', { maximumFractionDigits: 1 })}`} color="#ff9900" />
+            <InfoCard
+              label={t('symbolPrice', { symbol: currentSymbol.replace(/USDT$/i, '') })}
+              value={`$${(data.symbolPrice ?? data.btcPrice).toLocaleString('en-US', { maximumFractionDigits: 6 })}`}
+              color="#ff9900"
+            />
             {data.btcDominance != null && (
               <InfoCard label={t('btcDominance')} value={`${data.btcDominance.toFixed(1)}%`} color="#00bfff" />
             )}

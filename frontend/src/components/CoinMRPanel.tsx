@@ -11,8 +11,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useMarketStore, setActiveView } from '../stores/marketStore';
 import { t, useLang, getLocale } from '../utils/i18n';
+import { BACKEND_URL } from '../utils/backendUrl';
 
-const REST_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:9000';
+const REST_BASE = BACKEND_URL;
 
 // ── Tipler ─────────────────────────────────────────────────────────────────
 
@@ -157,6 +158,7 @@ export default function CoinMRPanel() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const depthCanvasRef = useRef<HTMLCanvasElement>(null);
+  const requestIdRef = useRef(0);
   const [coinInfo, setCoinInfo] = useState<CoinInfo | null>(null);
   const [infoExpanded, setInfoExpanded] = useState(false);
   const [newsData, setNewsData] = useState<NewsResult | null>(null);
@@ -169,23 +171,27 @@ export default function CoinMRPanel() {
   }, []);
 
   // ── Data fetch ──────────────────────────────────────────────────────────
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (clearData = false) => {
+    const requestId = ++requestIdRef.current;
+    if (clearData) setData(null);
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`${REST_BASE}/api/mr?symbol=${currentSymbol}&tf=${timeframe}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json() as MrResult;
-      setData(json);
+      if (requestId === requestIdRef.current) setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (requestId === requestIdRef.current) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [currentSymbol, timeframe]);
 
   useEffect(() => {
-    void fetchData();
+    void fetchData(true);
   }, [fetchData]);
 
   // ── CoinGecko coin info fetch ───────────────────────────────────────────
@@ -278,7 +284,7 @@ export default function CoinMRPanel() {
             </button>
           ))}
           <button
-            onClick={fetchData}
+            onClick={() => void fetchData(false)}
             disabled={loading}
             style={{
               background: '#111',

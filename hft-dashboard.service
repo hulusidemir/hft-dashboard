@@ -1,0 +1,26 @@
+[Unit]
+Description=HFT Scalping Dashboard (backend + frontend)
+Documentation=https://github.com/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pc
+Group=pc
+WorkingDirectory=/home/pc/Projects/hft-dashboard
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=HOME=/home/pc
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=5
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hft-dashboard
+
+[Install]
+WantedBy=multi-user.target

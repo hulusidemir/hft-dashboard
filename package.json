@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n BE,FE -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev": "concurrently --kill-others -n BE,FE -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev -- --host 0.0.0.0",
     "build": "cd backend && npm run build && cd ../frontend && npm run build",
     "install:all": "cd backend && npm install && cd ../frontend && npm install",
-    "typecheck": "cd backend && npx tsc --noEmit && cd ../frontend && npx tsc --noEmit"
+    "typecheck": "cd backend && npx tsc --noEmit && cd ../frontend && npx tsc --noEmit",
+    "start": "concurrently --kill-others --success first -n BE,FE -c blue,green \"npm --prefix backend start\" \"npm --prefix frontend run preview\""
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

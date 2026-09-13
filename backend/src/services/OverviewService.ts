@@ -2,12 +2,12 @@
 // services/OverviewService.ts — Market Overview (Piyasa Genel Durum) Servisi
 // ─────────────────────────────────────────────────────────────────────────────
 // Uzman trader'ın ihtiyaç duyduğu tüm makro/mikro piyasa verileri:
-//   1. BTC Fiyat & Değişim
-//   2. BTC OI (Open Interest) & OI Delta
-//   3. BTC Funding Rate (3 borsa ortalaması)
-//   4. BTC L/S Ratio (3 borsa ortalaması)
-//   5. BTC CVD (Kümülatif Hacim Deltası)
-//   6. BTC Tasfiye İstatistikleri (Long vs Short)
+//   1. Seçili sembol fiyatı & değişim
+//   2. Seçili sembol OI (Open Interest) & OI Delta
+//   3. Seçili sembol funding rate (3 borsa ortalaması)
+//   4. Seçili sembol L/S Ratio (3 borsa ortalaması)
+//   5. Seçili sembol CVD (Kümülatif Hacim Deltası)
+//   6. Seçili sembol tasfiye istatistikleri (Long vs Short)
 //   7. BTC.D (Dominans) — CoinGecko
 //   8. Tüm zaman dilimleri paralel çekilir → bias puanı hesaplanır
 // ─────────────────────────────────────────────────────────────────────────────
@@ -19,6 +19,7 @@ import { fetchMrData, type MrResult, type MrTimeframe } from './MrService.js';
 const log = new Logger('OverviewSvc');
 
 const BINANCE_REST = 'https://fapi.binance.com';
+const BYBIT_REST   = 'https://api.bybit.com';
 const COINGECKO    = 'https://api.coingecko.com/api/v3';
 const TIMEOUT      = 15_000;
 
@@ -87,7 +88,8 @@ export interface MarketOverview {
   fetchDurationMs: number;
 
   // ── Global Metrikler ──
-  btcPrice: number;
+  symbolPrice: number;
+  btcPrice: number; // Backward-compatible alias for older frontend builds.
   btcDominance: number | null; // CoinGecko'dan — başarısız olursa null
 
   // ── Zaman Dilimi Analizleri ──
@@ -110,7 +112,7 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-// ── BTC Fiyat Bilgisi ────────────────────────────────────────────────────────
+// ── Sembol Fiyat Bilgisi ─────────────────────────────────────────────────────
 
 interface PriceInfo {
   price: number;
@@ -118,10 +120,10 @@ interface PriceInfo {
   changeAbs24h: number;  // mutlak fark
 }
 
-async function fetchBtcPrice(): Promise<PriceInfo> {
+async function fetchSymbolPrice(symbol: string): Promise<PriceInfo> {
   try {
     const r = await axios.get(`${BINANCE_REST}/fapi/v1/ticker/24hr`, {
-      params: { symbol: 'BTCUSDT' },
+      params: { symbol },
       timeout: TIMEOUT,
     });
     return {
@@ -130,7 +132,22 @@ async function fetchBtcPrice(): Promise<PriceInfo> {
       changeAbs24h: sf(r.data?.priceChange),
     };
   } catch {
-    return { price: 0, change24h: 0, changeAbs24h: 0 };
+    try {
+      const r = await axios.get(`${BYBIT_REST}/v5/market/tickers`, {
+        params: { category: 'linear', symbol },
+        timeout: TIMEOUT,
+      });
+      const row = r.data?.result?.list?.[0];
+      const price = sf(row?.lastPrice);
+      const change24h = sf(row?.price24hPcnt) * 100;
+      return {
+        price,
+        change24h,
+        changeAbs24h: price * (change24h / 100),
+      };
+    } catch {
+      return { price: 0, change24h: 0, changeAbs24h: 0 };
+    }
   }
 }
 
@@ -209,16 +226,18 @@ function calcPriceSignal(priceChangePct: number): number {
   return clamp(priceChangePct * 10, -100, 100);
 }
 
-/** Fiyat değişim hesabı için BTC kline ile % */
+/** Fiyat değişim hesabı için seçili sembol kline ile % */
 async function fetchPriceChangeForTf(
+  symbol: string,
   timeframe: MrTimeframe,
 ): Promise<{ changePct: number; changeAbs: number; lastPrice: number }> {
+  const intervalMap: Record<MrTimeframe, string> = {
+    '15m': '15m', '1h': '1h', '4h': '4h', '24h': '1d',
+  };
+
   try {
-    const intervalMap: Record<MrTimeframe, string> = {
-      '15m': '15m', '1h': '1h', '4h': '4h', '24h': '1d',
-    };
     const r = await axios.get(`${BINANCE_REST}/fapi/v1/klines`, {
-      params: { symbol: 'BTCUSDT', interval: intervalMap[timeframe], limit: 2 },
+      params: { symbol, interval: intervalMap[timeframe], limit: 2 },
       timeout: TIMEOUT,
     });
     const klines = r.data as unknown[][];
@@ -232,7 +251,28 @@ async function fetchPriceChangeForTf(
       lastPrice: currClose,
     };
   } catch {
-    return { changePct: 0, changeAbs: 0, lastPrice: 0 };
+    try {
+      const bybitIntervalMap: Record<MrTimeframe, string> = {
+        '15m': '15', '1h': '60', '4h': '240', '24h': 'D',
+      };
+      const r = await axios.get(`${BYBIT_REST}/v5/market/kline`, {
+        params: { category: 'linear', symbol, interval: bybitIntervalMap[timeframe], limit: 2 },
+        timeout: TIMEOUT,
+      });
+      const klines = (r.data?.result?.list ?? []) as string[][];
+      if (klines.length < 2) return { changePct: 0, changeAbs: 0, lastPrice: 0 };
+      // Bybit newest first.
+      const currClose = sf(klines[0]?.[4]);
+      const prevClose = sf(klines[1]?.[4]);
+      if (prevClose === 0) return { changePct: 0, changeAbs: 0, lastPrice: currClose };
+      return {
+        changePct: ((currClose - prevClose) / prevClose) * 100,
+        changeAbs: currClose - prevClose,
+        lastPrice: currClose,
+      };
+    } catch {
+      return { changePct: 0, changeAbs: 0, lastPrice: 0 };
+    }
   }
 }
 
@@ -347,22 +387,22 @@ export async function fetchMarketOverview(symbol = 'BTCUSDT'): Promise<MarketOve
   const t0 = Date.now();
   log.info(`Overview çekiliyor: ${symbol}`);
 
-  // 4 TF MR + BTC fiyat + BTC dominance + 4 TF price change = 10 paralel çağrı
+  // 4 TF MR + sembol fiyatı + BTC dominance + 4 TF price change = 10 paralel çağrı
   const [
     mr15m, mr1h, mr4h, mr24h,
-    btcPrice, btcDom,
+    symbolPrice, btcDom,
     pc15m, pc1h, pc4h, pc24h,
   ] = await Promise.all([
     fetchMrData(symbol, '15m'),
     fetchMrData(symbol, '1h'),
     fetchMrData(symbol, '4h'),
     fetchMrData(symbol, '24h'),
-    fetchBtcPrice(),
+    fetchSymbolPrice(symbol),
     fetchBtcDominance(),
-    fetchPriceChangeForTf('15m'),
-    fetchPriceChangeForTf('1h'),
-    fetchPriceChangeForTf('4h'),
-    fetchPriceChangeForTf('24h'),
+    fetchPriceChangeForTf(symbol, '15m'),
+    fetchPriceChangeForTf(symbol, '1h'),
+    fetchPriceChangeForTf(symbol, '4h'),
+    fetchPriceChangeForTf(symbol, '24h'),
   ]);
 
   const mrResults = [mr15m, mr1h, mr4h, mr24h];
@@ -392,7 +432,8 @@ export async function fetchMarketOverview(symbol = 'BTCUSDT'): Promise<MarketOve
     symbol,
     timestamp: Date.now(),
     fetchDurationMs: elapsed,
-    btcPrice: btcPrice.price,
+    symbolPrice: symbolPrice.price,
+    btcPrice: symbolPrice.price,
     btcDominance: btcDom,
     timeframes: tfBiases,
     overallScore,

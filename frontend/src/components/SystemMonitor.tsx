@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState } from 'react';
+import type { JSX } from 'react';
 import { useMarketStore, marketStore } from '../stores/marketStore';
 
 // ── Config ──────────────────────────────────────────────────────────────────

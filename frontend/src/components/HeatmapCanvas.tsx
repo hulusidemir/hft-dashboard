@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useRef, useEffect } from 'react';
+import type { JSX } from 'react';
 import { getOrderBook } from '../stores/marketStore';
 import type { UnifiedOrderBook, PriceLevel } from '../stores/marketStore';
 

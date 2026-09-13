@@ -171,7 +171,8 @@ export class OkxService extends BaseExchangeService {
     return [{
       op: 'subscribe',
       args: [
-        { channel: 'books-l2-tbt', instId },
+        // 'books-l2-tbt' VIP/login gerektirir (60011). 'books' herkese açık, 400 seviye, 100ms throttle.
+        { channel: 'books', instId },
         { channel: 'trades', instId },
         // Liquidation: LiquidationListener global liquidation-orders (instType:SWAP) kullanıyor.
         // Per-symbol stream OKX’te çalışmıyor (instId filtresi ignored) — burada kullanmıyoruz.
@@ -234,6 +235,7 @@ export class OkxService extends BaseExchangeService {
       const channel = arg.channel;
 
       switch (channel) {
+        case 'books':
         case 'books-l2-tbt':
         case 'books5':
           this.handleOrderBook(msg as unknown as OkxWsMessage);
